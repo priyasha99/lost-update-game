@@ -1,0 +1,12 @@
+{
+  "name": "lost-update-game",
+  "version": "1.0.0",
+  "description": "A multiplayer browser game about race conditions: many workers hammer one shared counter and watch updates get lost, then fix it with a lock or optimistic CAS.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

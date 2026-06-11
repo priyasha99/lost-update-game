@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>🧮 Lost Update</title>
+<style>
+  :root{
+    --bg:#0c1413; --panel:#11201e; --panel2:#16302c; --line:#1f3a35;
+    --text:#e8f0ee; --muted:#8fa8a2; --teal:#2dd4bf; --amber:#fbbf24;
+    --red:#f87171; --green:#34d399; --violet:#c084fc;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;}
+  .wrap{max-width:760px;margin:0 auto;padding:16px;}
+  h1{font-size:24px;margin:6px 0 2px;}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:14px;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;}
+  input[type=text]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:16px;}
+  button{border:none;border-radius:12px;padding:14px 18px;font-size:16px;font-weight:700;color:#04201c;background:var(--teal);cursor:pointer;width:100%;transition:transform .05s,filter .1s;touch-action:manipulation;}
+  button:active{transform:scale(.98);}
+  button:disabled{filter:grayscale(.5) brightness(.7);cursor:not-allowed;}
+  .hidden{display:none !important;}
+  .badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;}
+  .b-unsafe{background:rgba(248,113,113,.18);color:var(--red);}
+  .b-lock{background:rgba(45,212,191,.18);color:var(--teal);}
+  .b-cas{background:rgba(192,132,252,.18);color:var(--violet);}
+
+  .counter{text-align:center;padding:10px 0 4px;}
+  .counter .v{font-size:72px;font-weight:800;line-height:1;letter-spacing:-2px;}
+  .counter .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+  .integrity{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;}
+  .ic{background:var(--panel2);border-radius:12px;padding:12px;text-align:center;}
+  .ic .n{font-size:26px;font-weight:800;}
+  .ic .t{font-size:11px;color:var(--muted);margin-top:2px;}
+  .verdict{text-align:center;margin-top:12px;font-size:15px;font-weight:700;padding:10px;border-radius:10px;}
+  .v-bad{background:rgba(248,113,113,.14);color:var(--red);border:1px solid var(--red);}
+  .v-good{background:rgba(52,211,153,.14);color:var(--green);border:1px solid var(--green);}
+
+  .flight{display:flex;flex-wrap:wrap;gap:8px;min-height:20px;}
+  .txn{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;background:var(--panel2);}
+  .txn b{color:var(--text);}
+  .txn .rw{font-family:ui-monospace,monospace;color:var(--amber);}
+  .txn.collide{border-color:var(--red);box-shadow:0 0 0 2px rgba(248,113,113,.35) inset;}
+  .txn.wait{opacity:.7;}
+  .txn.retry{border-color:var(--violet);}
+  .txn small{color:var(--muted);}
+
+  .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .modes button{font-size:14px;padding:12px 6px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);}
+  .modes button.on{background:var(--teal);color:#04201c;border-color:var(--teal);}
+  .row{display:flex;align-items:center;gap:12px;margin-top:12px;}
+  input[type=range]{flex:1;}
+  table{width:100%;border-collapse:collapse;}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);font-size:14px;}
+  th{color:var(--muted);font-weight:500;font-size:12px;}
+  .me{color:var(--teal);font-weight:700;}
+  #feed{font-size:12px;color:var(--muted);max-height:96px;overflow-y:auto;}
+  #feed div{padding:2px 0;}
+  #feed .hit{color:var(--red);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧮 Lost Update</h1>
+  <div class="sub">One shared counter. Every +1 is a read &rarr; think &rarr; write. If two of you read the same number, one write silently erases the other. That's a <em>lost update</em>.</div>
+
+  <div id="joinPanel" class="panel">
+    <input id="nameInput" type="text" maxlength="16" placeholder="Your name, e.g. Ravi" style="margin-bottom:10px"/>
+    <button id="joinBtn">Join</button>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="panel">
+      <div style="text-align:center"><span id="modeBadge" class="badge b-unsafe">UNSAFE</span></div>
+      <div class="counter"><div id="counterVal" class="v">0</div><div class="l">shared counter</div></div>
+      <div class="integrity">
+        <div class="ic"><div id="iClicks" class="n">0</div><div class="t">clicks (should-be total)</div></div>
+        <div class="ic"><div id="iValue" class="n">0</div><div class="t">counter shows</div></div>
+        <div class="ic"><div id="iLost" class="n" style="color:var(--red)">0</div><div class="t" id="iLostT">updates lost</div></div>
+      </div>
+      <div id="verdict" class="verdict v-good">—</div>
+    </div>
+
+    <div class="panel">
+      <div class="sub" style="margin:0 0 8px">In-flight transactions (red = two read the same value → collision)</div>
+      <div id="flight" class="flight"><span style="color:var(--muted);font-size:13px">No transactions in flight. Start clicking.</span></div>
+    </div>
+
+    <button id="incBtn" style="font-size:22px;padding:30px;margin-bottom:14px">➕ INCREMENT</button>
+
+    <div id="hostPanel" class="panel hidden">
+      <div class="sub" style="margin:0 0 8px">Host controls</div>
+      <div class="modes">
+        <button data-mode="unsafe">Unsafe</button>
+        <button data-mode="lock">Lock</button>
+        <button data-mode="cas">CAS</button>
+      </div>
+      <div class="row"><span class="sub" style="margin:0">Think time</span><input id="think" type="range" min="200" max="3000" step="100" value="1200"><span id="thinkV" class="sub" style="margin:0;width:54px;text-align:right">1200ms</span></div>
+      <button id="resetBtn" style="margin-top:12px;background:var(--panel2);color:var(--text);border:1px solid var(--line)">↺ Reset counter</button>
+    </div>
+
+    <div class="panel">
+      <h3 style="margin:0 0 8px">Workers</h3>
+      <table><thead><tr><th>Worker</th><th>Clicks</th><th id="thRetry">Retries</th><th>State</th></tr></thead><tbody id="board"></tbody></table>
+    </div>
+
+    <div class="panel">
+      <div class="sub" style="margin:0 0 6px">Collisions</div>
+      <div id="feed"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, myId = null, busy = false;
+
+function connect(){
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}`);
+  ws.onmessage = (e) => handle(JSON.parse(e.data));
+  ws.onclose = () => feed("Disconnected. Refresh to rejoin.", false);
+}
+connect();
+const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+$("joinBtn").onclick = () => send({ type: "join", name: $("nameInput").value.trim() || "Worker" });
+$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") $("joinBtn").click(); });
+
+// persistent increment button — handler attached once; optimistic disable
+$("incBtn").addEventListener("click", () => { busy = true; $("incBtn").disabled = true; send({ type: "increment" }); });
+$("resetBtn").addEventListener("click", () => send({ type: "reset" }));
+document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => send({ type: "mode", mode: b.dataset.mode })));
+$("think").addEventListener("input", () => { $("thinkV").textContent = $("think").value + "ms"; });
+$("think").addEventListener("change", () => send({ type: "think", thinkMs: +$("think").value }));
+
+function handle(m){
+  if (m.type === "joined"){ myId = m.id; $("joinPanel").classList.add("hidden"); $("main").classList.remove("hidden"); }
+  else if (m.type === "loss"){ feed(m.text, true); }
+  else if (m.type === "state"){ render(m); }
+}
+function feed(t, hit){ const d = document.createElement("div"); if (hit) d.className = "hit"; d.textContent = "• " + t; $("feed").prepend(d); }
+
+const MODE = { unsafe:["UNSAFE","b-unsafe"], lock:["LOCK","b-lock"], cas:["CAS (optimistic)","b-cas"] };
+
+function render(s){
+  const isHost = myId === s.hostId;
+  $("hostPanel").classList.toggle("hidden", !isHost);
+
+  // mode badge + active button
+  const [label, cls] = MODE[s.mode];
+  const mb = $("modeBadge"); mb.textContent = label; mb.className = "badge " + cls;
+  document.querySelectorAll(".modes button").forEach(b => b.classList.toggle("on", b.dataset.mode === s.mode));
+
+  // counter + integrity
+  $("counterVal").textContent = s.value;
+  $("iClicks").textContent = s.attempts;
+  $("iValue").textContent = s.value;
+  if (s.mode === "cas"){
+    $("iLost").textContent = s.retries;
+    $("iLost").style.color = "var(--violet)";
+    $("iLostT").textContent = "retries (conflicts)";
+  } else {
+    $("iLost").textContent = s.lostUpdates;
+    $("iLost").style.color = "var(--red)";
+    $("iLostT").textContent = "updates lost";
+  }
+
+  // verdict line
+  const v = $("verdict");
+  const pending = s.attempts - s.resolved;
+  if (s.lostUpdates > 0){
+    v.className = "verdict v-bad";
+    v.textContent = `❌ ${s.attempts} clicks, but the counter is ${s.value} — ${s.lostUpdates} update(s) vanished.`;
+  } else if (s.mode === "cas" && s.retries > 0){
+    v.className = "verdict v-good";
+    v.textContent = `✅ No updates lost. ${s.retries} conflict(s) were caught and retried.`;
+  } else {
+    v.className = "verdict v-good";
+    v.textContent = pending > 0 ? `Counter ${s.value} · ${pending} in flight…` : `✅ Counter ${s.value} = ${s.resolved} successful writes. Nothing lost.`;
+  }
+
+  // in-flight cards, with collision detection (same readValue, actively thinking)
+  const counts = {};
+  s.inflight.forEach(t => { if (t.phase !== "waiting") counts[t.readValue] = (counts[t.readValue]||0)+1; });
+  const fl = $("flight");
+  if (!s.inflight.length){
+    fl.innerHTML = '<span style="color:var(--muted);font-size:13px">No transactions in flight. Start clicking.</span>';
+  } else {
+    fl.innerHTML = s.inflight.map(t => {
+      let cls = "txn";
+      let body;
+      if (t.phase === "waiting"){ cls += " wait"; body = `<small>waiting for lock…</small>`; }
+      else {
+        if (counts[t.readValue] > 1) cls += " collide";
+        if (t.phase === "retrying") cls += " retry";
+        body = `<span class="rw">read ${t.readValue} → write ${t.willWrite}</span>${t.phase==="retrying"?' <small>(retry)</small>':''}`;
+      }
+      return `<div class="${cls}"><b>${esc(t.name)}</b><br>${body}</div>`;
+    }).join("");
+  }
+
+  // my button state
+  const meRow = s.players.find(p => p.id === myId);
+  busy = meRow ? meRow.busy : false;
+  $("incBtn").disabled = busy;
+  $("incBtn").textContent = busy ? "⏳ transaction in flight…" : "➕ INCREMENT";
+
+  // retries column only meaningful in cas
+  $("thRetry").style.opacity = s.mode === "cas" ? 1 : .4;
+  $("board").innerHTML = s.players.map(p =>
+    `<tr class="${p.id===myId?'me':''}"><td>${esc(p.name)}${p.id===s.hostId?' 👑':''}</td><td>${p.clicks}</td><td>${p.retries||0}</td><td>${p.busy?'⏳ in flight':'idle'}</td></tr>`
+  ).join("");
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+</script>
+</body>
+</html>
